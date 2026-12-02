@@ -3,40 +3,35 @@
 Independent Egyptian Exchange market-monitoring terminal.
 
 ## Current foundation
-- Arabic-first responsive terminal shell.
-- Market overview, stock directory, watchlist, instrument detail, charts, scanners, tools, portfolio journal and alerts sections.
+- Arabic-first responsive terminal shell with market overview, stock directory, watchlist, instrument detail, charts, scanners, tools, portfolio journal and alerts.
 - Working local calculators: average cost, break-even/net result, position sizing and initial P/E fair-value estimate.
 - Dark/light theme and responsive navigation.
-- No fabricated quotes. Until a verified provider is configured, market values remain unavailable and the UI explicitly reports the feed as disconnected.
-- Server-side market-feed status endpoint at `GET /api/market/status`; the browser never receives provider credentials.
-- Server-side EGXAPI paper-account credential probe at `GET /api/market/provider-check`; it reports account connectivity only, not live-market authorization or data-feed validity.
+- EGX Live is the selected primary market-data provider. The site does not label the feed connected until a timestamped quote passes the freshness probe.
+- Server-side proxy endpoints keep RapidAPI credentials out of browser code:
+  - `GET /api/market/status`
+  - `GET /api/market/provider-check`
+  - `GET /api/market/quote?symbol=COMI`
+  - `GET /api/market/depth?symbol=COMI`
+  - `GET /api/market/summary`
+  - `GET /api/market/movers?limit=10`
+  - `GET /api/market/symbols`
 
-## Server environment
-The status endpoint recognizes these Vercel environment variables:
-- `EGX_PROVIDER`: provider identifier.
-- `EGX_API_BASE_URL`: provider API base URL (HTTPS required).
-- `EGX_API_KEY`: secret key, server-side only.
+## EGX Live setup
+In Vercel Project Settings → Environment Variables, add:
+- `EGX_LIVE_RAPIDAPI_KEY`: your RapidAPI application key after subscribing to EGX Live.
+- `EGX_LIVE_RAPIDAPI_HOST`: the exact API host shown in the EGX Live RapidAPI app documentation (must end in `.p.rapidapi.com`).
 
-For EGXAPI, set `EGX_PROVIDER=egxapi`, `EGX_API_BASE_URL=https://api.egxapi.com`, and `EGX_API_KEY` to a paper key in Vercel Project Settings → Environment Variables. The provider probe calls `GET /v2/account` with `Authorization: Bearer …` and `X-EGX-Env: paper`. It never returns account payloads or credentials to the browser. A successful probe validates only the paper-account key and API reachability; it does not prove access to market data, Level 2, production data or redistribution rights. Do not add secrets to frontend files or commit them to Git.
+Apply the variables to Production (and Preview/Development if needed), then redeploy. Do not put credentials in frontend files, Git commits, or chat.
+
+The provider adapter uses the documented endpoints:
+- `/api/price/{symbol}` for real-time quotes.
+- `/api/depth_40/{symbol}` for Level 2 depth.
+- `/api/summary`, `/api/movers`, and `/api/symbols` for market overview data.
+
+The provider probe requests COMI and requires a source timestamp no more than 120 seconds old before the application reports the feed as connected. This is a technical freshness gate, not proof of official exchange provenance or redistribution rights. Confirm RapidAPI/provider terms permit display in this independent website before public launch.
 
 ## Data integrity policy
-The application must not label delayed, cached, sample or stale values as live. Every quote/order-book update must include provider identity and source timestamp. A freshness watchdog must mark the feed stale when updates stop. Level 2 data must be sourced from an authorized feed that explicitly permits redistribution/display in this independent website.
-
-## Provider investigation
-- EGXAPI currently advertises free real-time quotes, trades, bars, order book and WebSocket streaming: https://www.egxapi.com/pricing/ and https://www.egxapi.com/docs/. Its documentation describes developer preview and its legal center requires further review. Do not enable production streaming until account access, real EGX feed provenance, Level 2 availability, redistribution rights and terms are independently confirmed.
-- EGID describes itself as the EGX's fully owned subsidiary and sole authorized EGX data provider, and offers a live market-data feed: https://www.egidegypt.com/. Request written confirmation of permitted website display/redistribution and pricing.
-- EGX.news advertises live Level 2 streaming but publishes paid prices, so it does not meet the zero-cost requirement as currently presented.
-- The official EGX app listing states third-party display is delayed by default (typically 15 minutes); that is not suitable for this project's live-data requirement.
-
-## Next integration gate
-Before enabling live mode, obtain and validate:
-1. A working provider account/API key and actual API/WebSocket protocol.
-2. Written permission to display and redistribute real-time quotes and Level 2 data on this website.
-3. Evidence of full-session coverage and all required listed instruments.
-4. A live test comparing last trade, timestamps, best bid/ask and depth against an authorized reference.
-5. Reconnection, stale-data, sequence-gap and server-side key-security tests.
-
-Never put provider secrets in browser code. Use server-side environment variables and a backend streaming relay. Vercel static frontend alone is not the WebSocket data engine.
+Never label delayed, cached, sample or stale values as live. Preserve provider source timestamps. A freshness watchdog must mark the feed stale when updates stop. REST quote polling is not a WebSocket stream; WebSocket remains disabled until a documented and tested streaming interface is available.
 
 ## Deploy
-This project is deployed on Vercel from the GitHub `main` branch. Live data is intentionally disabled until the integration gate above is passed.
+The project deploys from GitHub `main` to Vercel. After adding environment variables, redeploy Production to make them available to serverless functions.
