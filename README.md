@@ -8,6 +8,15 @@ Independent Egyptian Exchange market-monitoring terminal.
 - Working local calculators: average cost, break-even/net result, position sizing and initial P/E fair-value estimate.
 - Dark/light theme and responsive navigation.
 - No fabricated quotes. Until a verified provider is configured, market values remain unavailable and the UI explicitly reports the feed as disconnected.
+- Server-side market-feed status endpoint at `GET /api/market/status`; the browser never receives provider credentials.
+
+## Server environment
+The status endpoint recognizes these Vercel environment variables:
+- `EGX_PROVIDER`: provider identifier.
+- `EGX_API_BASE_URL`: provider API base URL (HTTPS required).
+- `EGX_API_KEY`: secret key, server-side only.
+
+This is configuration detection only. It does not yet fetch or validate quotes, trades, order-book depth or WebSocket messages. Its capability flags intentionally remain false until a specific provider's documented protocol is implemented and tested. Do not add secrets to frontend files or commit them to Git.
 
 ## Data integrity policy
 The application must not label delayed, cached, sample or stale values as live. Every quote/order-book update must include provider identity and source timestamp. A freshness watchdog must mark the feed stale when updates stop. Level 2 data must be sourced from an authorized feed that explicitly permits redistribution/display in this independent website.
@@ -29,4 +38,4 @@ Before enabling live mode, obtain and validate:
 Never put provider secrets in browser code. Use server-side environment variables and a backend streaming relay. Vercel static frontend alone is not the WebSocket data engine.
 
 ## Deploy
-This is a static frontend and can be deployed to Vercel directly. Live data is intentionally disabled until the integration gate above is passed.
+This project is deployed on Vercel from the GitHub `main` branch. Live data is intentionally disabled until the integration gate above is passed.
