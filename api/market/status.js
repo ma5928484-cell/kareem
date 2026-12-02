@@ -1,48 +1,28 @@
-const json = (res, status, body) => {
-  res.statusCode = status;
-  res.setHeader("Content-Type", "application/json; charset=utf-8");
-  res.setHeader("Cache-Control", "no-store");
-  res.end(JSON.stringify(body));
-};
+const { json, config, validHost } = require("../../lib/rapidapi");
 
 module.exports = (req, res) => {
   if (req.method !== "GET") {
     res.setHeader("Allow", "GET");
     return json(res, 405, { ok: false, error: "method_not_allowed" });
   }
-
-  const provider = process.env.EGX_PROVIDER || "";
-  const apiBaseUrl = process.env.EGX_API_BASE_URL || "";
-  const apiKey = process.env.EGX_API_KEY || "";
-
-  const configured = Boolean(provider && apiBaseUrl && apiKey);
-  let baseUrlValid = false;
-  if (apiBaseUrl) {
-    try {
-      const parsed = new URL(apiBaseUrl);
-      baseUrlValid = parsed.protocol === "https:";
-    } catch (_) {
-      baseUrlValid = false;
-    }
-  }
-
-  const ready = configured && baseUrlValid;
-
+  const { key, host } = config();
+  const credentialsPresent = Boolean(key && host && validHost(host));
   return json(res, 200, {
     ok: true,
-    provider: provider || null,
-    state: ready ? "configured" : "not_configured",
-    credentialsPresent: Boolean(apiKey),
-    baseUrlValid,
+    provider: "egx-live",
+    state: credentialsPresent ? "configured" : "not_configured",
+    credentialsPresent,
     capabilities: {
-      quotes: false,
-      trades: false,
-      orderBook: false,
+      quotes: true,
+      marketSummary: true,
+      movers: true,
+      symbols: true,
+      orderBook: true,
       websocket: false
     },
-    message: ready
-      ? "Provider credentials are present. Endpoint contract validation is still required."
-      : "No verified market-data provider is configured. No market prices are being served.",
+    message: credentialsPresent
+      ? "EGX Live credentials are configured. A live quote probe is required before the feed is marked connected."
+      : "Add EGX_LIVE_RAPIDAPI_KEY and EGX_LIVE_RAPIDAPI_HOST in Vercel Environment Variables.",
     checkedAt: new Date().toISOString()
   });
 };
