@@ -9,6 +9,7 @@ Independent Egyptian Exchange market-monitoring terminal.
 - Dark/light theme and responsive navigation.
 - No fabricated quotes. Until a verified provider is configured, market values remain unavailable and the UI explicitly reports the feed as disconnected.
 - Server-side market-feed status endpoint at `GET /api/market/status`; the browser never receives provider credentials.
+- Server-side EGXAPI paper-account credential probe at `GET /api/market/provider-check`; it reports account connectivity only, not live-market authorization or data-feed validity.
 
 ## Server environment
 The status endpoint recognizes these Vercel environment variables:
@@ -16,7 +17,7 @@ The status endpoint recognizes these Vercel environment variables:
 - `EGX_API_BASE_URL`: provider API base URL (HTTPS required).
 - `EGX_API_KEY`: secret key, server-side only.
 
-This is configuration detection only. It does not yet fetch or validate quotes, trades, order-book depth or WebSocket messages. Its capability flags intentionally remain false until a specific provider's documented protocol is implemented and tested. Do not add secrets to frontend files or commit them to Git.
+For EGXAPI, set `EGX_PROVIDER=egxapi`, `EGX_API_BASE_URL=https://api.egxapi.com`, and `EGX_API_KEY` to a paper key in Vercel Project Settings → Environment Variables. The provider probe calls `GET /v2/account` with `Authorization: Bearer …` and `X-EGX-Env: paper`. It never returns account payloads or credentials to the browser. A successful probe validates only the paper-account key and API reachability; it does not prove access to market data, Level 2, production data or redistribution rights. Do not add secrets to frontend files or commit them to Git.
 
 ## Data integrity policy
 The application must not label delayed, cached, sample or stale values as live. Every quote/order-book update must include provider identity and source timestamp. A freshness watchdog must mark the feed stale when updates stop. Level 2 data must be sourced from an authorized feed that explicitly permits redistribution/display in this independent website.
